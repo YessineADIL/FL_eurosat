@@ -1,0 +1,28 @@
+{
+  "mean": [
+    0.34408217668533325,
+    0.38005614280700684,
+    0.4075465798377991
+  ],
+  "std": [
+    0.20284216105937958,
+    0.1372200846672058,
+    0.11572037637233734
+  ],
+  "seed": 42,
+  "classes": [
+    "AnnualCrop",
+    "Forest",
+    "HerbaceousVegetation",
+    "Highway",
+    "Industrial",
+    "Pasture",
+    "PermanentCrop",
+    "Residential",
+    "River",
+    "SeaLake"
+  ],
+  "num_train": 21600,
+  "num_test": 5400,
+  "raw_root": "C:\\Users\\yessi\\eurosat_data"
+}

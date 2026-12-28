@@ -1,0 +1,8 @@
+﻿datasets/*.pt
+datasets/*/train/*.pkl
+datasets/*/test/*.pkl
+results/*.pt
+results/_dist_store/
+results/cross_process_logs/
+__pycache__/
+*.pyc

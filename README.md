@@ -71,13 +71,21 @@ powershell -ExecutionPolicy Bypass -File .\launch.ps1 -Rounds 2 -NumClients 4 -S
 # Analyse (figures + métriques)
 python -u analyse.py
 # ou notebook analyse.ipynb
+
+# Extensions : transfer learning (ResNet18 ImageNet) et ablation 1 canal
+python -u standalone.py --scenario iid    --model resnet18_frozen --rounds 50
+python -u standalone.py --scenario noniid --model resnet18_frozen --rounds 50
+python -u standalone.py --scenario noniid --model resnet18_ft --backbone-lr 0.0001 --rounds 20
+python -u standalone.py --scenario iid --channels 1 --rounds 50
 ```
+
+Les options `--model`, `--channels` et `--backbone-lr` sont **additives** : sans elles, `standalone.py` reproduit exactement les 5 expériences d'origine. Les résultats d'extension sont écrits dans des fichiers distincts (`results/iid_resnet18_frozen.csv`, `results/iid_1ch.csv`, etc.) et ne remplacent aucun résultat existant.
 
 ## 5. Résultats et livrables
 
 - `results/iid.csv`, `results/noniid.csv`, `results/bonus100_iid.csv`, `results/cross_process.csv` : accuracy/loss par round.
 - `results/model_*.pt` : modèles globaux finaux.
-- `results/figures/` : courbes accuracy/loss, heatmaps de distribution, matrices de confusion, variance inter-clients.
+- `results/figures/` : courbes accuracy/loss, heatmaps de distribution, matrices de confusion, variance inter-clients, `transfer_learning.png`, `transfer_learning_bars.png`, `ablation.png`, `client_variance_transfer.png` (16 figures).
 - `results/analyse_summary.md` / `analyse_summary.json` : tableau récapitulatif (accuracy, F1 macro, convergence, écart-type clients).
 - `analyse.ipynb` : notebook pédagogique complet.
 - `RAPPORT.md` : description du modèle / serveur / clients, protocole et analyse comparative (en français).

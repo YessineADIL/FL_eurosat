@@ -6,3 +6,7 @@ results/_dist_store/
 results/cross_process_logs/
 __pycache__/
 *.pyc
+Presentation_FL_EuroSAT.pptx
+Presentation_FL_EuroSAT.pdf
+make_presentation.py
+results/figures/classes.png

@@ -1,0 +1,6 @@
+configuration,params_total,params_echanges,Mo_par_client_round,Mo_total_aller_retour,Mo_init_backbone,Mo_total_avec_init
+EuroSATCNN (référence),357258,357258,1.42903,1429.03,0.0,1429.03
+ResNet18 gelé — state_dict complet,11181642,11181642,44.72657,44726.57,0.0,44726.57
+ResNet18 gelé — tête seule (head-only),11181642,5130,0.02052,20.52,447.06,467.58
+ResNet18 fine-tuné — state_dict complet,11181642,11181642,44.72657,44726.57,0.0,44726.57
+EuroSATCNN 1 canal (ablation),356682,356682,1.42673,1426.73,0.0,1426.73

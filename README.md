@@ -40,6 +40,7 @@ Pas de Softmax en sortie (CrossEntropyLoss). Optimiseur : **SGD lr = 0,01, momen
 | Serveur | `FedAvgServerHandler` | `MetricsDistHandler` (agrégation pondérée + CSV accuracy/loss) |
 | Orchestration | `SynchronousServerManager`, `PassiveClientManager` | inchangées |
 | Réseau | `DistNetwork` (gloo) | `LocalFileDistNetwork` (FileStore local, contournement TCPStore Windows) |
+| Option « tête seule » | `SerializationTool.serialize_trainable_model` / `deserialize_trainable_model` | `HeadOnlyTrainer` + `HeadOnlyMetricsHandler` (`--comm head-only`, backbone gelé) |
 
 **Correctifs nécessaires sur FedLab 1.3.0 (master, 2 bugs amonts)** — appliqués uniquement dans `eurosat_dataset.py`, sans modifier le dépôt FedLab :
 1. `PackageProcessor.recv_package` alloue encore `sum(slices)` éléments alors que `Package.slices` contient désormais `[numel, ndim, *shape]` par tenseur (depuis le commit `2400638`) → blocage gloo sur la réception du contenu. `recv_package` est remplacé par une version qui somme les `numel`.
@@ -77,9 +78,15 @@ python -u standalone.py --scenario iid    --model resnet18_frozen --rounds 50
 python -u standalone.py --scenario noniid --model resnet18_frozen --rounds 50
 python -u standalone.py --scenario noniid --model resnet18_ft --backbone-lr 0.0001 --rounds 20
 python -u standalone.py --scenario iid --channels 1 --rounds 50
+
+# Bloc 1 : repère centralisé, communication « tête seule », budget réseau
+python -u centralized.py
+python -u standalone.py --scenario iid    --model resnet18_frozen --comm head-only --rounds 50
+python -u standalone.py --scenario noniid --model resnet18_frozen --comm head-only --rounds 50
+python -u budget_communication.py
 ```
 
-Les options `--model`, `--channels` et `--backbone-lr` sont **additives** : sans elles, `standalone.py` reproduit exactement les 5 expériences d'origine. Les résultats d'extension sont écrits dans des fichiers distincts (`results/iid_resnet18_frozen.csv`, `results/iid_1ch.csv`, etc.) et ne remplacent aucun résultat existant.
+Les options `--model`, `--channels`, `--backbone-lr` et `--comm` sont **additives** : sans elles, `standalone.py` reproduit exactement les 5 expériences d'origine (vérifié bit-à-bit en CPU déterministe). Les résultats additionnels sont écrits dans des fichiers distincts (`results/iid_resnet18_frozen.csv`, `results/iid_resnet18_frozen_headonly.csv`, `results/centralized.csv`, etc.) et ne remplacent aucun résultat existant.
 
 ## 5. Résultats et livrables
 
@@ -87,5 +94,6 @@ Les options `--model`, `--channels` et `--backbone-lr` sont **additives** : sans
 - `results/model_*.pt` : modèles globaux finaux.
 - `results/figures/` : courbes accuracy/loss, heatmaps de distribution, matrices de confusion, variance inter-clients, `transfer_learning.png`, `transfer_learning_bars.png`, `ablation.png`, `client_variance_transfer.png` (16 figures).
 - `results/analyse_summary.md` / `analyse_summary.json` : tableau récapitulatif (accuracy, F1 macro, convergence, écart-type clients).
+- Bloc 1 : `results/centralized.csv`, `results/iid_resnet18_frozen_headonly.csv`, `results/noniid_resnet18_frozen_headonly.csv`, `results/budget_communication.csv`, `results/figures/communication_budget.png`.
 - `analyse.ipynb` : notebook pédagogique complet.
 - `RAPPORT.md` : description du modèle / serveur / clients, protocole et analyse comparative (en français).

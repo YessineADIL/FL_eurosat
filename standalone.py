@@ -16,9 +16,11 @@ import torch
 
 from fedlab.contrib.algorithm.basic_server import SyncServerHandler
 from fedlab.core.standalone import StandalonePipeline
+from fedlab.utils.aggregator import Aggregators
+from fedlab.utils.serialization import SerializationTool
 
 from eurosat_dataset import (build_model, EuroSATFedDataset, EuroSATTrainer,
-                             DATASETS_DIR, RESULTS_DIR)
+                             HeadOnlyTrainer, DATASETS_DIR, RESULTS_DIR)
 
 
 class MetricsHandler(SyncServerHandler):
@@ -32,11 +34,34 @@ class MetricsHandler(SyncServerHandler):
         with open(csv_path, "w", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(["round", "loss", "accuracy"])
 
+    def _serialize(self):
+        """Vecteur diffusé aux clients (tous les poids par défaut)."""
+        return SerializationTool.serialize_model(self._model)
+
+    @property
+    def downlink_package(self):
+        return [self._serialize()]
+
+    def _aggregate(self, buffer):
+        serialized = Aggregators.fedavg_aggregate([ele[0] for ele in buffer])
+        SerializationTool.deserialize_model(self._model, serialized)
+
     def global_update(self, buffer):
-        super().global_update(buffer)
+        self._aggregate(buffer)
         loss, acc = self.evaluate()
         with open(self.csv_path, "a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow([self.round, f"{loss:.6f}", f"{acc:.6f}"])
+
+
+class HeadOnlyMetricsHandler(MetricsHandler):
+    """Agrégation FedAvg sur les SEULS paramètres entraînables (tête du ResNet18 gelé)."""
+
+    def _serialize(self):
+        return SerializationTool.serialize_trainable_model(self._model)
+
+    def _aggregate(self, buffer):
+        serialized = Aggregators.fedavg_aggregate([ele[0] for ele in buffer])
+        SerializationTool.deserialize_trainable_model(self._model, serialized)
 
 
 class NoExtraEvalPipeline(StandalonePipeline):
@@ -65,9 +90,15 @@ def main():
                         help="canaux d'entrée : 3=RVB, 1=niveaux de gris (ablation)")
     parser.add_argument("--backbone-lr", type=float, default=None,
                         help="lr réduit pour le backbone (fine-tuning, ex. 0.0001)")
+    parser.add_argument("--comm", choices=["full", "head-only"], default="full",
+                        help="poids échangés : 'full' (défaut) ou 'head-only' (tête entraînable seule)")
     parser.add_argument("--suffix", default="",
                         help="suffixe ajouté aux noms de fichiers de sortie")
     args = parser.parse_args()
+
+    if args.comm == "head-only" and args.model != "resnet18_frozen":
+        raise ValueError("--comm head-only est prévu pour --model resnet18_frozen "
+                         "(backbone gelé)")
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -81,26 +112,31 @@ def main():
         tag += f"_{args.model}"
     if args.channels != 3:
         tag += f"_{args.channels}ch"
+    if args.comm == "head-only":
+        tag += "_headonly"
 
     dataset = EuroSATFedDataset(path=os.path.join(DATASETS_DIR, args.scenario),
                                 num_clients=args.num_clients, channels=args.channels)
     model = build_model(args.model, in_channels=args.channels)
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     total = sum(p.numel() for p in model.parameters())
+    exchanged = trainable if args.comm == "head-only" else total
     print(f"Scénario={args.scenario} | tag={tag} | modèle={args.model} | "
           f"canaux={args.channels} | clients={args.num_clients} | "
           f"sample_ratio={args.sample_ratio} | rounds={args.rounds} | "
           f"epochs={args.epochs} | batch={args.batch_size} | "
           f"lr={args.lr} | backbone_lr={args.backbone_lr} | momentum={args.momentum} | "
-          f"param={total:,} (entraînables={trainable:,}, "
-          f"{total * 4 / 1e6:.2f} Mo échangés) | device={device}", flush=True)
+          f"comm={args.comm} | param={total:,} (entraînables={trainable:,}, "
+          f"{exchanged * 4 / 1e6:.4f} Mo échangés) | device={device}", flush=True)
 
     csv_path = os.path.join(RESULTS_DIR, f"{tag}.csv")
-    handler = MetricsHandler(model, args.rounds, args.num_clients,
-                             args.sample_ratio, cuda, csv_path)
+    handler_cls = HeadOnlyMetricsHandler if args.comm == "head-only" else MetricsHandler
+    trainer_cls = HeadOnlyTrainer if args.comm == "head-only" else EuroSATTrainer
+    handler = handler_cls(model, args.rounds, args.num_clients,
+                          args.sample_ratio, cuda, csv_path)
     handler.setup_dataset(dataset)
 
-    trainer = EuroSATTrainer(model, args.num_clients, cuda=cuda)
+    trainer = trainer_cls(model, args.num_clients, cuda=cuda)
     trainer.setup_dataset(dataset)
     trainer.setup_optim(args.epochs, args.batch_size, args.lr, args.momentum,
                         backbone_lr=args.backbone_lr)

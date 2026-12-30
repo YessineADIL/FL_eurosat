@@ -22,6 +22,7 @@ from fedlab.core.network import DistNetwork
 from fedlab.contrib.dataset.basic_dataset import FedDataset
 from fedlab.contrib.algorithm.basic_client import SGDSerialClientTrainer
 from fedlab.contrib.algorithm.fedavg import FedAvgClientTrainer
+from fedlab.utils.serialization import SerializationTool
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RAW_ROOT = r"C:\Users\yessi\eurosat_data"
@@ -293,6 +294,34 @@ class EuroSATTrainer(SGDSerialClientTrainer):
                       {"params": head_params, "lr": lr}]
         self.optimizer = torch.optim.SGD(params, lr, momentum=momentum)
         self.criterion = nn.CrossEntropyLoss()
+
+
+class HeadOnlyTrainer(EuroSATTrainer):
+    """Entraînement standalone n'échangeant QUE les paramètres entraînables.
+
+    Avec un backbone ImageNet gelé, les ~11,18 M de poids du backbone sont
+    identiques chez le serveur et tous les clients et ne changent jamais :
+    les transmettre à chaque round est inutile. On utilise les utilitaires
+    ``serialize_trainable_model`` / ``deserialize_trainable_model`` de FedLab
+    (le dépôt FedLab reste inchangé), ce qui fait passer l'échange de 44,73 Mo
+    à ~0,02 Mo par client et par round. Le modèle complet reste intact en local
+    et est sauvegardé en entier à la fin du run.
+    """
+
+    def train(self, model_parameters, train_loader):
+        SerializationTool.deserialize_trainable_model(self._model, model_parameters)
+        self._model.train()
+        for _ in range(self.epochs):
+            for data, target in train_loader:
+                if self.cuda:
+                    data = data.cuda(self.device)
+                    target = target.cuda(self.device)
+                output = self.model(data)
+                loss = self.criterion(output, target)
+                self.optimizer.zero_grad()
+                loss.backward()
+                self.optimizer.step()
+        return [SerializationTool.serialize_trainable_model(self._model)]
 
 
 class EuroSATDistTrainer(FedAvgClientTrainer):

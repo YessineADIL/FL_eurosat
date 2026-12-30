@@ -1,0 +1,11 @@
+{
+  "iid.csv": "3fd8819869bf2393d1720115b9d74865f653aefeef68dd6b849220700bc88576",
+  "noniid.csv": "67c6e938ddb1ad05bf88073caf0eb1683cf66ddc6f7eca92c94073af8a854e61",
+  "bonus100_iid.csv": "3158e954a2f9b8a865a156f473a9d397d1ee3829d14f588d543d07a195370afb",
+  "bonus100_noniid.csv": "c269c9ce5f35a5fdcdd341196c366c812318ed561f1e308b8ad57e2ee83f7d77",
+  "cross_process.csv": "d027f87e7f1c77c8bf586f09a81a609cf1c6458f2ee07dfd6a5dfff93eb739ce",
+  "iid_resnet18_frozen.csv": "9c11362a90b6f3f4ea44a2085777e9ccabe6b336048fa72c74515d488b3f6b40",
+  "noniid_resnet18_frozen.csv": "c79bcdd3634a2cbfa758cedce71407a52773684aac566c97fae9c09372796e3f",
+  "noniid_resnet18_ft.csv": "f29ee7fb39cfdf7cdecfc3f6c8dc69400518bd90f955aab266d16ae619cfe66d",
+  "iid_1ch.csv": "a2fd7292b7ed748aeb67a1b2b48c3c048434c796d34b3f24241f4972ff530863"
+}
